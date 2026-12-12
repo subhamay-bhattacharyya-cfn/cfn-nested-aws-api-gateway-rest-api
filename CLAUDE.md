@@ -12,7 +12,7 @@ This is a **CloudFormation template repository** that provides a reusable nested
 - Configurable API name built from project, base name, account ID, environment, and region
 - Configurable API description and endpoint type (`REGIONAL`, `EDGE`, `PRIVATE`)
 - Optional CI suffix appended to the API name
-- Optional creation of the REST API via `CreateRestApi` (outputs are skipped when false)
+- Optional creation of the REST API via `CreateRestApi` (the REST API and its outputs are skipped when false)
 - Automated semantic versioning and releases
 - AWS OIDC authentication for CI/CD deployments
 
@@ -112,6 +112,8 @@ The template's parameters are grouped in `Metadata` under `AWS::CloudFormation::
 
 Every parameter listed in `Metadata` must also be defined in `Parameters`.
 
+Several parameter `Description` strings in `template.yaml` are leftovers from an earlier S3 template: `ProjectName` says "bucket prefix", `Environment` says "S3 bucket", and `CiSuffix` says "CI prefix" even though the value is appended as a suffix. These are text only and do not affect behavior.
+
 ## Key Files to Understand
 
 ### `cloudformation/template.yaml`
@@ -120,12 +122,12 @@ Every parameter listed in `Metadata` must also be defined in `Parameters`.
 
 **Key inputs:**
 
-- `ProjectName` (required, default: `cfn-nested`): Project prefix for the API name and `ProjectName` tag
-- `ApiBaseName` (default: `api`): Base name component of the API name
-- `ApiDescription` (default: `API Description`): Description of the REST API
-- `EndpointConfigurationType` (default: `REGIONAL`; allowed: `REGIONAL`, `EDGE`, `PRIVATE`): Endpoint type
+- `ProjectName` (default: `cfn-nested`; 1–20 chars, pattern `^[a-z0-9-]+$`): Project prefix for the API name and `ProjectName` tag
+- `ApiBaseName` (default: `api`; 1–20 chars, pattern `^[a-z0-9.-]+$`): Base name component of the API name
+- `ApiDescription` (default: `API Description`; max 1024 chars): Description of the REST API
+- `EndpointConfigurationType` (default: `REGIONAL`; allowed: `REGIONAL`, `EDGE`, `PRIVATE`): Endpoint type. `PRIVATE` is reachable only through an interface VPC endpoint.
 - `Environment` (default: `devl`; allowed: `devl`, `test`, `prod`): Environment label, also used as the `Environment` tag
-- `CiSuffix` (default: empty): Optional suffix appended to the API name
+- `CiSuffix` (default: empty): Optional suffix appended to the API name when non-empty
 - `CreateRestApi` (default: `true`; allowed: `true`, `false`): Whether to create the REST API and the outputs
 
 **Key outputs (both conditional on `CreateRestApi`):**
@@ -144,9 +146,11 @@ Every parameter listed in `Metadata` must also be defined in `Parameters`.
 
 Parameter values passed to the stack. Keys must match parameters defined in `template.yaml`, because CloudFormation rejects unknown keys.
 
+Currently sets `Environment`, `ProjectName`, `ApiBaseName`, `EndpointConfigurationType`, and `CiSuffix`. `ApiDescription` and `CreateRestApi` are omitted and use their template defaults.
+
 ### `cloudformation/stack-config.json`
 
-Read by CI to get the stack name and the template and parameter file paths (`templateFile`, `parameterFile`).
+Read by CI to get the stack name and the template and parameter file paths (`stackName`, `templateFile`, `parameterFile`).
 
 ### `.github/workflows/ci.yaml`
 
@@ -177,7 +181,7 @@ aws cloudformation validate-template --template-body file://cloudformation/templ
 
 ```bash
 aws cloudformation create-stack \
-  --stack-name cfn-api-gateway-dev \
+  --stack-name cfn-nested-aws-api-gateway-rest-api-stack \
   --template-body file://cloudformation/template.yaml \
   --parameters file://cloudformation/parameters.json \
   --region us-east-1
